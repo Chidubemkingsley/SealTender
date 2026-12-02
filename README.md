@@ -898,6 +898,21 @@ time and is not stored on chain.
 repo.
 No `.env`, no secrets, no `sealtender-keys.json`, no model identity. (`README`’s `requestCount=0`
 refers to a **fresh** deploy.)
+**Browser offline open — verified (2 Dec 2026).** After the round trip above, the sealed envelope
+was opened in the browser on the Keys page using the app’s own UI:
+
+1. Verifier page → request `2`, quote `0` → **Check** → copied the `qoreseal:…` envelope text
+   (1850-byte ciphertext fetched from the live chain).
+2. Keys page → **Open an envelope offline** → pasted envelope text → uploaded `sealtender-keys.json`
+   → **Decrypt**.
+3. Plaintext recovered in-browser:
+   ```json
+   {"request":2,"supplier":"0x5AeA7D7670071dF3b2a65B8B91B72BAe90dbBF37","price":"18450000","currency":"NGN","note":"roundtrip","issuedAt":"2026-12-02T14:09:02.769Z"}
+   ```
+   Price **18450000 NGN** matches the value recorded on chain by `openQuote`. Decryption ran with
+   `@qorechain/qoreseal` `envelopeFromText` + `openSealed` entirely in the browser tab; nothing
+   was uploaded to any server. This clears the earlier “app offline-open path not browser-verified”
+   caveat.
 
 ---
 
