@@ -1,5 +1,7 @@
 # SealTender
 
+[![Built on QoreChain](https://build.qorechain.io/badge/sealtender.svg)](https://build.qorechain.io/p/sealtender)
+
 Sealed supplier quotes for a private company's request for quotation, on **QoreChain testnet**
 (`qorechain-diana`, EVM chain **9800**). Quantum-safe end to end.
 
