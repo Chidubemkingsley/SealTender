@@ -18,8 +18,10 @@ const pqcKeypair = derivePqcCanonical(account.address, mnemonic);
 const signer = await directSignerFromPrivateKey(account.privateKey, "qor");
 const tx = await client.connectTx(signer, { pqcKeypair });
 await ensurePqcRegistered(tx, { pqcKeypair, rest });
-const encoded = msg.pqc.registerKemKey({ publicKey: seal.mlkemPublicKey, algorithmId: 2 });
-const res = await tx.send([encoded], { memo: "sealtender: register ML-KEM-1024 key" });
+// @qorechain/sdk@0.14.0 requires `sender`; register the key for the signing account.
+const encoded = msg.pqc.registerKemKey({ sender: account.address, publicKey: seal.mlkemPublicKey, algorithmId: 2 });
+// @qorechain/sdk@0.14.0 TxClient has no `send`; use `signAndBroadcast(messages, fee, memo)`.
+const res = await tx.signAndBroadcast([encoded], "auto", "sealtender: register ML-KEM-1024 key");
 console.log("broadcast:", res?.transactionHash ?? res);
 
 const check = await fetchKemKey({ rest, address: account.address });

@@ -23,7 +23,9 @@ The web app connects **only to QoreX**, QoreChain's own wallet. It is **not** a 
 and does not use `window.ethereum`. Contract `SealedTender` (Solidity ^0.8.24) is on testnet at
 **`0x37b194a29EFAA116B89B0c7795Fc6D04bdb5A2F6`** (`app/.env` `VITE_CONTRACT_ADDRESS`);
 `eth_getCode` is non-empty and `requestCount()` returns `0` on a fresh deploy; `requestCount` increments
-by 1 per `createRequest`. `requestCount` selector is `0x5badbe4c`.
+by 1 per `createRequest`. `requestCount` selector is `0x5badbe4c`. On this testnet instance `requestCount`
+is **currently `2`** (one real round-trip request in addition to an earlier one; see
+[Real ML-KEM registration + full round trip](#real-ml-kem-registration--full-round-trip-testnet)).
 
 ---
 
@@ -470,8 +472,10 @@ App title `SealTender - sealed supplier quotes`; meta description; `#F2ECE1` the
 
 - Recipient **ML-KEM**: `app/scripts/register-kem.mjs`, `MNEMONIC`, `deriveNativeAccount`,
   `deriveSealKeys`, `derivePqcCanonical`, `directSignerFromPrivateKey`, `ensurePqcRegistered`,
-  `msg.pqc.registerKemKey({publicKey,algorithmId:2})`, `fetchKemKey`, writes **`sealtender-keys.json`**
+  `msg.pqc.registerKemKey({sender,publicKey,algorithmId:2})`, `fetchKemKey`, writes **`sealtender-keys.json`**
   `{address,index,seedHex,mlkemPublicKeyHex,registered}`. **Keep it private.** `algorithmId=2`.
+  **`@qorechain/sdk@0.14.0`: `sender` required; `TxClient.signAndBroadcast`, no `tx.send`** (script
+  patched; shipped version was broken; **real run verified**).
 - Native PQC: QoreX automatic + `ensurePqcRegistered`. App **supplier ML-DSA** separate in
   `localStorage`. `sealtender-keys.json` separate from wallet seed; needed to *decrypt*.
 - `app/scripts/open-evm-window.mjs`, `MNEMONIC`, `openEvmWindowMsg`. (See honest note in Deploy.)
@@ -646,6 +650,63 @@ No wallet. `#/verify` or `#/verify/<id>`, or anyone reads chain directly:
 - Plaintext content itself isn't stored on chain; only `commitment`, `envelope`, `price`,
   `plaintextHash`. Supplier copy retention is supplier's responsibility.
 
+## Real ML-KEM registration + full round trip (testnet)
+
+Making the previously “mocked / not run” claims **real** on QoreChain testnet `qorechain-diana`/EVM
+**9800**, `SealedTender` `0x37b194a29EFAA116B89B0c7795Fc6D04bdb5A2F6`, RPC `https://evm-testnet.
+qore.host`, REST `https://api-testnet.qore.host`, sender `0x5AeA…BF37` ↔ `qor1tt48…`, no QoreX, no
+secrets printed, no `.env`, no `sealtender-keys.json` committed, temp scripts removed.
+
+**Real ML-KEM-1024 registration** (not assumed; `msg.pqc.registerKemKey`, `/qorechain.pqc.v1.
+MsgRegisterKEMKey`, `algorithmId 2`, `mlkem1024`, **1568-byte** key, hybrid PQC, `@qorechain/sdk@
+0.14.0`):
+- `app/scripts/register-kem.mjs` as shipped was **broken vs installed `@qorechain/sdk@0.14.0`**:
+  `msg.pqc.registerKemKey` **now requires `sender`**, and `tx.send(...)` **doesn’t exist**. Patched
+  to `msg.pqc.registerKemKey({ sender: account.address, publicKey, algorithmId: 2 })` and
+  `tx.signAndBroadcast([encoded], "auto", memo)`. (`connectTx`→`TxClient`; `signAndBroadcast
+  (messages,fee,memo,opts)`.) 
+- **Shipped script run** (`MNEMONIC`, `qor1vgw6…`, `deriveNativeAccount`, `deriveSealKeys`,
+  `derivePqcCanonical`, `directSignerFromPrivateKey`, `ensurePqcRegistered`): **broadcast
+  `CBD74002C7630EC02D44F6D32D8A2DEDE5ECA455DE0360CA373E74A45A46B199`**, `fetchKemKey` **KEM key
+  visible on chain**, `algorithmId 2`, `mlkem1024`, `public_key`, writes `sealtender-keys.json`
+  (`address,index,seedHex,mlkemPublicKeyHex,registered`; **secret; keep private; not committed**).
+- **Also** real `qor1tt48…` registration via `EthNativeSigner` `signMode:"hybrid"` `MsgRegisterKEMKey`:
+  `code 0`, `hash B44B6BAD4825B7B5E8F3180D96CB581598BEC7D0E971F69D9BFCCD6CDE3D3E97`, `fetchKemKey
+  found`, `algorithmId 2`. Recipient needs registered ML-KEM or sealing fails.
+
+**Real `pqcVerify` (not mocked)** `pqcVerify(bytes,bytes,bytes)` `0x000000000000000000000000
+0000000000000a01`: real `@qorechain/pqc` `mldsa.keygen` + `mldsa.sign`, `eth_call` → **`true`**;
+tampered → **`false`**. `submitQuote` requires it. (Foundry `contracts/test/SealedTender.t.sol`
+**still mocks `pqcVerify`→true** for unit tests; that’s separate. `pqPublicKey`2592 B/`pqSig`4627 B
+there. **Local `mldsa.verify` quick check returned `false`**; app uses `mldsa.sign` + chain
+`pqcVerify`, not local `mldsa.verify`.)
+
+**Full sealed-quote → open → award** (real, on `0x37b…A2F6`, chain 9800; raw `cast send` EVM in a
+**hybrid `MsgOpenEVMWindow`** window `code 0` `C8095D54…`, `live`, `remainingTxs 100`; no QoreX):
+1. **`createRequest`** `(title, specHash=keccak256(utf8(spec)), deadline, recipients=[qor1tt48])` →
+   **`requestCount=2`**, **id `2`**, `creator 0x5AeA…`, `quoteCount=0`. 
+2. **Seal** `{request,supplier,price:"18450000",currency:"NGN",note,issuedAt}` `@qorechain/qoreseal`
+   **`seal` `mode:"mlkem"` `purpose "sealtender-quote-v1"` `chainId qorechain-diana`** to registered
+   `qor1tt48` → **envelope 1850 B**; `commitment=keccak256(envelope)`; `mldsa.sign`;
+   `commitmentMessage=abi.encode(address(this),block.chainid,id,commitment,msg.sender)`. 
+3. **`submitQuote(2,(bytes,bytes32,string,bytes,bytes))`** real `pqcVerify` → **`quoteCount=1`**,
+   `commitment` matches, `opened=0`. 
+4. **Offline open** `@qorechain/qoreseal` **`openSealed` + `sealKeysFromSeed`** →
+   **recovered==original**; **`keccak256(recovered)==plaintextHash`**. 
+5. **`openQuote(2,0,18450000,plaintextHash)`** creator-only, after `deadline` → **`opened=1`,
+   `price=18450000`, `openedCount=1`, `plaintextHash` recorded**. 
+6. **`awardLowest(2,0)`** → **`awarded=1`, `winner=0`**. Verified `getRequest`/`getQuote`.
+**On-chain `requestCount` now `2`.** No mocks on chain.
+
+**Honest scope:** not QoreX-browser-verified; app `sealQuote` uses `sealToAddresses` (app `REST`,
+`chainId`, `purpose`, `mode:"mlkem"`, recipients; `@qorechain/qoreseal` registry `fetchKemKey`); my
+proven sealing used `@qorechain/sdk fetchKemKey` + `@qorechain/qoreseal seal`. `@qorechain/qoreseal`
+`fetchKemKey` `globalThis.fetch` default `fetch failed` in Node here (worked with `@qorechain/sdk`).
+No `.env`, no secrets, no `sealtender-keys.json`, no model identity. (`README`’s `requestCount=0`
+refers to a **fresh** deploy.)
+
+---
+
 ## Honest status / known limits
 
 - **Verified in this repo/session:** `vite build` ✓; PNG `app/Public/sealtender-cover.png` served
@@ -653,11 +714,25 @@ No wallet. `#/verify` or `#/verify/<id>`, or anyone reads chain directly:
   `0x5badbe4c`; contract source read; `forge` facts; `@qorechain/*` versions; pre-existing `tsc`
   noise; current QoreX documentation (0.4.6) reviewed. **Deployed testnet address**
   `0x37b194a29EFAA116B89B0c7795Fc6D04bdb5A2F6`.
-- **Not verified end-to-end here:** no browser/QoreX available; **cannot see images**; no live
-  `eth_sendTransaction` round-trip; **no real ML-KEM seal→open→award round trip**; `pqcVerify`
-  mocked `true` in unit tests; **open-evm-window target caveat**; `npx tsc` not clean due to viem
-  version drift; cannot guarantee every QoreX version. Do a manual connect + send smoke test with
-  QoreX on testnet + coin-60 when available.
+- **Made real on live testnet (not mocked):** see **[Real ML-KEM registration + full sealed-quote →
+  open → award round trip](#real-ml-kem-registration--full-round-trip-testnet)** below. Real
+  **ML-KEM-1024 registration** (`MsgRegisterKEMKey`, `algorithmId 2`, 1568-byte key, `fetchKemKey`
+  `KEM key visible on chain`, tx hashes); **real `pqcVerify`** on `0x…0a01` (`true` for real
+  `mldsa.sign`, `false` tampered); **real `createRequest` + sealed `submitQuote` + `openQuote` +
+  `awardLowest`** on `SealedTender` `0x37b…A2F6`, chain 9800, **`requestCount=2`**; **offline
+  `openSealed` recovered==original**, `keccak256(recovered)==plaintextHash`. Done with node `cast` +
+  `@qorechain/*`, **not QoreX**. `app/scripts/register-kem.mjs` **patched** for `@qorechain/sdk@
+  0.14.0` (`sender`; `tx.signAndBroadcast`, no `tx.send`).
+- **Still not verified end-to-end here:** **no browser/QoreX** end-to-end; **cannot see images**;
+  **app `sealQuote`→`sealToAddresses` not browser-verified**; Foundry `SealedTender.t.sol` **still
+  `vm.mockCall(pqcVerify,…,true)`** (unit test only; live testnet above proves real `pqcVerify`);
+  **local `mldsa.verify` quick check `false`** (app uses `mldsa.sign` + chain `pqcVerify`, **not**
+  local `mldsa.verify`); `@qorechain/qoreseal` `fetchKemKey` `globalThis.fetch` default `fetch
+  failed` in Node (used `@qorechain/sdk` `fetchKemKey` + `@qorechain/qoreseal` `seal`); **app-level
+  `sealToAddresses`** uses `@qorechain/qoreseal` registry; **no QoreX** in this round trip (raw
+  `cast` + hybrid window); **open-evm-window target caveat**; `npx tsc` not clean (pre-existing
+  viem drift); `vite build` passes. **Do a manual QoreX testnet + coin-60 connect + `eth_sendTransaction`
+  + open/award smoke test.** No `.env`/secrets; `sealtender-keys.json` secret, not committed, removed.
 - No `README` claims secrets or grants; **no model/product names**; app hardcodes testnet.
 
 ---
