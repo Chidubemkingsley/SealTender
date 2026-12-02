@@ -61,12 +61,36 @@ node `cast` + hybrid `MsgOpenEVMWindow`. No `.env`/secrets printed or committed.
   verify` quick check returned `false`**; app uses `mldsa.sign` + chain `pqcVerify`, not local
   `mldsa.verify`.
 
+## Category & submission work (this session)
+
+- **Chose Encrypted Apps** after mapping the brief: the app is a **sealed-bid RFQ** (the brief's
+  **sealed-bid auction** example) and meets **ML-KEM-1024**, **registered recipient keys**,
+  **ML-DSA binding**, and **client-side seal/open**. The requirement-by-requirement mapping, why not
+  the other categories, special-award eligibility and honest gaps are in **`SUBMISSION.md`**.
+- **Added `app/scripts/verify-submission.mjs`** (read-only; no wallet, key or `.env`): **24/24
+  checks pass** on the live chain — request/quote state, **1850-byte** envelope,
+  `keccak256(envelope)==commitment`, **2592-byte** ML-DSA-87 key, bidder-bound `commitmentMessage`,
+  bidder `pqcKeyStatus` (`algorithmId 1`, 2592 B), registered `mlkem1024` recipient key (1568 B), and
+  the client-side seal/open code path. The quote signature is verified at submit time and is not
+  stored on chain.
+- **Added `docs/AUDIT.md`** mapping `pqcVerify` (`0x…0a01`), `pqcKeyStatus` (`0x…0a02`) and the
+  ML-KEM registry to what each protects, which tests cover it, and the limits. It is design
+  evidence, **not** a QCAI report.
+- **Found and fixed an app ABI bug:** `getRequest` returns a Solidity struct as **one tuple**; the
+  flat ABI misdecoded it (viem `IntegerOutOfRangeError`). `app/src/lib/chain.ts` now declares the
+  tuple and `app/src/App.tsx` reads named fields. `getQuote` is a flat multi-output and stays flat.
+- **Corrected `pqcKeyStatus`:** precompile **`0x…0a02`**, returns
+  **`(registered, algorithmId, pubkey)`**; the earlier `(keyHash, …, possessionProven)` note was
+  wrong. `IQorePQC.sol` now matches the live ABI.
+- **Still not done:** no QoreX-browser E2E; Foundry still mocks `pqcVerify`; no demo recording.
+
 ## Human
 
 Rejected public-sector framing for private-company RFQs; set the deadline; asked for a runnable
 repository; **supplies testnet address + secrets in `contracts/.env`/`app/.env` (never printed/
 committed)**; **runs wallet-bound steps** (QoreX approvals etc.); instructed **no `.env` commit**;
-and this session instructed updating `AI_USAGE.md`. Human accepts/rejects each step.
+and this session asked **which bounty category fits** and to continue. Human accepts/rejects each
+step.
 
 ## Not done by AI / not claimed
 

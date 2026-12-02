@@ -31,40 +31,62 @@ is **currently `2`** (one real round-trip request in addition to an earlier one;
 
 ## Contents
 
-1. [What it is](#what-it-is)
-2. [The lifecycle](#the-lifecycle)
-3. [Roles: who can create, who can open, who can submit](#roles-who-can-create-who-can-open-who-can-submit)
+1. [Bounty category & submission](#bounty-category--submission)
+2. [What it is](#what-it-is)
+3. [The lifecycle](#the-lifecycle)
+4. [Roles: who can create, who can open, who can submit](#roles-who-can-create-who-can-open-who-can-submit)
    - [Can another person + wallet also create?](#can-another-person--wallet-also-create)
    - [“Who may open quotes” — the precise contract reality](#who-may-open-quotes--the-precise-contract-reality)
    - [Limits / what is NOT supported](#limits--what-is-not-supported)
-4. [How sealing works (cryptography)](#how-sealing-works-cryptography)
-5. [On-chain record & events](#on-chain-record--events)
-6. [Enforced by code](#enforced-by-code)
-7. [Post-quantum on QoreChain](#post-quantum-on-qorechain)
-8. [QoreX wallet — requirements for every user](#qorex-wallet--requirements-for-every-user)
+5. [How sealing works (cryptography)](#how-sealing-works-cryptography)
+6. [On-chain record & events](#on-chain-record--events)
+7. [Enforced by code](#enforced-by-code)
+8. [Post-quantum on QoreChain](#post-quantum-on-qorechain)
+9. [QoreX wallet — requirements for every user](#qorex-wallet--requirements-for-every-user)
    - [Setup checklist](#setup-checklist)
    - [What QoreX does for you](#what-qorex-does-for-you)
    - [What this app uses / does not use](#what-this-app-uses--does-not-use)
    - [Errors you may see](#errors-you-may-see)
-9. [Contract reference](#contract-reference)
-10. [Front end (app)](#front-end-app)
+10. [Contract reference](#contract-reference)
+11. [Front end (app)](#front-end-app)
     - [Routing](#routing)
     - [Screens](#screens)
     - [Keys & registration](#keys--registration)
     - [Landing page](#landing-page)
     - [Configuration & secrets](#configuration--secrets)
     - [Local state in the browser](#local-state-in-the-browser)
-11. [Build & run](#build--run)
-12. [Deploy on QoreChain testnet](#deploy-on-qorechain-testnet)
-13. [Register an ML-KEM key](#register-an-ml-kem-key)
-14. [Open an EVM authorization window](#open-an-evm-authorization-window)
-15. [Verify a quote (public verifier)](#verify-a-quote-public-verifier)
-16. [Security notes](#security-notes)
-17. [Not claimed](#not-claimed)
-18. [Honest status / known limits](#honest-status--known-limits)
-19. [Project layout](#project-layout)
-20. [License & other docs](#license--other-docs)
-21. [Glossary](#glossary)
+12. [Build & run](#build--run)
+13. [Deploy on QoreChain testnet](#deploy-on-qorechain-testnet)
+14. [Register an ML-KEM key](#register-an-ml-kem-key)
+15. [Open an EVM authorization window](#open-an-evm-authorization-window)
+16. [Verify a quote (public verifier)](#verify-a-quote-public-verifier)
+17. [Security notes](#security-notes)
+18. [Not claimed](#not-claimed)
+19. [Kits](#kits)
+20. [Reproduce / run it yourself](#reproduce--run-it-yourself-no-secrets-printed)
+21. [Real ML-KEM registration + full round trip](#real-ml-kem-registration--full-round-trip-testnet)
+22. [Honest status / known limits](#honest-status--known-limits)
+23. [Project layout](#project-layout)
+24. [License & other docs](#license--other-docs)
+25. [Glossary](#glossary)
+
+---
+
+## Bounty category & submission
+
+**Category: Encrypted Apps.** The brief's own example list includes **sealed-bid auction**, and
+SealTender is a sealed-bid RFQ: suppliers seal a quote to the buyer's **registered QoreChain
+ML-KEM-1024** keys and only the buyer can open it after the deadline. All four category checks are
+met: **ML-KEM-1024**, **registered recipient keys**, **ML-DSA key binding**, **client-side encryption
+and decryption**.
+
+The full requirement-by-requirement mapping, why not the other categories, special-award
+eligibility and the honest gaps are in **[SUBMISSION.md](SUBMISSION.md)**. PQC design evidence is in
+**[docs/AUDIT.md](docs/AUDIT.md)**. Read-only proof, no wallet or key:
+
+```sh
+cd app && node scripts/verify-submission.mjs
+```
 
 ---
 
@@ -223,8 +245,8 @@ separated)”**, and the landing/README copy says “only you, the requester, ca
   **`pqcVerify`** precompile `0x0000000000000000000000000000000000000a01`. Signed bytes include
   `msg.sender` → can't replay from another wallet. **Sizes (also asserted in tests): ML-DSA-87 public
   key = 2592 bytes, signature = 4627 bytes.** `q.pqPublicKey.length>0 && q.pqSignature.length>0`.
-  `IQorePQC.pqcVerify` (~85-90k gas) and `IQorePQC.pqcKeyStatus(account) -> (registered, keyHash,
-  algorithmId, possessionProven)`.
+  `IQorePQC.pqcVerify` (~85-90k gas) at `0x…0a01`. The account's registered ML-DSA-87 key is
+  readable separately via `pqcKeyStatus` at `0x…0a02` → `(registered, algorithmId, pubkey)`.
 - **Supplier signing key (app-level).** `mldsa.keygen()` (`@qorechain/pqc`), stored in browser
   `localStorage['sealtender:signing-key:v1']`, `signCommitment` = `mldsa.sign(secret, msg)`. This is
   **separate from the wallet's ML-DSA-87** (QoreX holds that) and from ML-KEM. `signingKeyFingerprint`
@@ -280,7 +302,8 @@ Events: `RequestCreated(id,creator,title,deadline)`, `QuoteSubmitted(id,index,bi
   exactly the harvest-now-decrypt-later window. **ML-KEM-1024** for payload confidentiality,
   **ML-DSA-87** for identity, verified on chain, not by a server. **QoreChain testnet
   `qorechain-diana`, EVM 9800.**
-- **QoreChain specifics.** `pqcVerify` at `0x…0a01`; `pqcKeyStatus`; `MsgRegisterKEMKey`
+- **QoreChain specifics.** `pqcVerify` at `0x…0a01`; `pqcKeyStatus` at `0x…0a02`
+  (`registered, algorithmId, pubkey`); `MsgRegisterKEMKey`
   (`msg.pqc.registerKemKey`, algorithmId **2**); native `uqor`; `qor1…` bech32; **eth-native**
   accounts (`evmToQor` / coin-60 ↔ `qor1`); native `MsgOpenEVMWindow`; **hybrid signing**
   secp256k1/eth-secp256k1 **+ ML-DSA-87** required for native; `personal_sign` is classical-only on
@@ -666,7 +689,8 @@ SealTender as-is**; it already uses three QoreChain kits + `viem`.
 | **qorechain-pqc** `@qorechain/pqc` | `0.2.3` (`^0.2.3`; `npm`; `ML-DSA`, `ML-KEM`, `SHAKE-256`, hybrid helpers) | `app/src/lib/crypto.ts`: `mldsa.keygen/sign`, app supplier key; contract `pqcVerify` `0x…0a01` `IQorePQC`; hybrid `ML-DSA-87` | `npm install @qorechain/pqc` |
 | **`viem`** | `^2.21.45` (installed `2.58.x`; `npm`) | reads `publicClient`, `http`, `createWalletClient`, `keccak256`, `encodeFunctionData`, `encodeAbiParameters`, `getAddress`, `isAddress`, `toHex`, `hexToBytes` | `npm install viem` |
 | **forge-std** (contracts) | `@qorechain` Foundry; `contracts/lib/forge-std` submodule | `Deploy.s.sol`, `SealedTender.t.sol` | `forge install foundry-rs/forge-std --no-commit` |
-| **QoreChain EVM `pqcVerify` / `IQorePQC`** `0x0000000000000000000000000000000000000a01` | precompile | `SealedTender.sol` `PQC_VERIFY`; `IQorePQC.pqcVerify`/`pqcKeyStatus`; real not mocked on testnet | — |
+| **QoreChain EVM `pqcVerify`** `0x0000000000000000000000000000000000000a01` | precompile | `SealedTender.sol` `PQC_VERIFY`; `IQorePQC.pqcVerify`; real, not mocked, on testnet | — |
+| **QoreChain EVM `pqcKeyStatus`** `0x0000000000000000000000000000000000000a02` | precompile | `IQorePQC.pqcKeyStatus(account) -> (registered, algorithmId, pubkey)`; reads the account's registered ML-DSA-87 key | — |
 
 **`@qorechain/qoresign` is transitive** (via `@qorechain/qoreseal`), not a direct app dep; **not
 separately needed** here. **QoreX kit packages are not installed**; this app implements **QoreX-only**
@@ -818,6 +842,13 @@ there. **Local `mldsa.verify` quick check returned `false`**; app uses `mldsa.si
 6. **`awardLowest(2,0)`** → **`awarded=1`, `winner=0`**. Verified `getRequest`/`getQuote`.
 **On-chain `requestCount` now `2`.** No mocks on chain.
 
+**Read-only submission check** `app/scripts/verify-submission.mjs` (no wallet, no key, no `.env`):
+**24/24 checks pass** — request/quote state, **1850-byte** envelope,
+`keccak256(envelope)==commitment`, **2592-byte** ML-DSA-87 key, bidder-bound `commitmentMessage`,
+bidder account `pqcKeyStatus` (`algorithmId 1`, 2592 B), registered `mlkem1024` recipient key
+(1568 B), and the client-side seal/open code path. The quote signature itself is verified at submit
+time and is not stored on chain.
+
 **Honest scope:** not QoreX-browser-verified; app `sealQuote` uses `sealToAddresses` (app `REST`,
 `chainId`, `purpose`, `mode:"mlkem"`, recipients; `@qorechain/qoreseal` registry `fetchKemKey`); my
 proven sealing used `@qorechain/sdk fetchKemKey` + `@qorechain/qoreseal seal`. `@qorechain/qoreseal`
@@ -835,7 +866,7 @@ refers to a **fresh** deploy.)
   noise; current QoreX documentation (0.4.6) reviewed. **Deployed testnet address**
   `0x37b194a29EFAA116B89B0c7795Fc6D04bdb5A2F6`.
 - **Made real on live testnet (not mocked):** see **[Real ML-KEM registration + full sealed-quote →
-  open → award round trip](#real-ml-kem-registration--full-round-trip-testnet)** below. Real
+  open → award round trip](#real-ml-kem-registration--full-round-trip-testnet)** above. Real
   **ML-KEM-1024 registration** (`MsgRegisterKEMKey`, `algorithmId 2`, 1568-byte key, `fetchKemKey`
   `KEM key visible on chain`, tx hashes); **real `pqcVerify`** on `0x…0a01` (`true` for real
   `mldsa.sign`, `false` tampered); **real `createRequest` + sealed `submitQuote` + `openQuote` +
@@ -843,6 +874,10 @@ refers to a **fresh** deploy.)
   `openSealed` recovered==original**, `keccak256(recovered)==plaintextHash`. Done with node `cast` +
   `@qorechain/*`, **not QoreX**. `app/scripts/register-kem.mjs` **patched** for `@qorechain/sdk@
   0.14.0` (`sender`; `tx.signAndBroadcast`, no `tx.send`).
+- **App read path fixed:** `getRequest` returns a Solidity struct (one ABI tuple), not flat outputs;
+  `app/src/lib/chain.ts` now declares the tuple and `app/src/App.tsx` reads named fields. The old
+  flat ABI misdecoded the struct. `getQuote` is a flat multi-output and stays flat.
+  `app/scripts/verify-submission.mjs` exercises the corrected ABI against the live contract.
 - **Still not verified end-to-end here:** **no browser/QoreX** end-to-end; **cannot see images**;
   **app `sealQuote`→`sealToAddresses` not browser-verified**; Foundry `SealedTender.t.sol` **still
   `vm.mockCall(pqcVerify,…,true)`** (unit test only; live testnet above proves real `pqcVerify`);
@@ -861,7 +896,7 @@ refers to a **fresh** deploy.)
 
 ```
 SealTender/
-  README.md  LICENSE(MIT)  THREAT-MODEL.md  AI_USAGE.md  .gitmodules  sealtender/.gitignore
+  README.md  SUBMISSION.md  LICENSE(MIT)  THREAT-MODEL.md  AI_USAGE.md  docs/AUDIT.md  .gitmodules  sealtender/.gitignore
   contracts/
     src/SealedTender.sol  src/interfaces/IQorePQC.sol
     script/Deploy.s.sol   test/SealedTender.t.sol
@@ -872,22 +907,23 @@ SealTender/
     Public/sealtender-cover.png            (capital P)
     src/main.tsx  src/App.tsx  src/Landing.tsx  src/router.ts  src/styles.css
     src/lib/chain.ts  src/lib/wallet.ts  src/lib/crypto.ts
-    scripts/register-kem.mjs  scripts/open-evm-window.mjs
+    scripts/register-kem.mjs  scripts/open-evm-window.mjs  scripts/verify-submission.mjs
     .env.example (VITE_CONTRACT_ADDRESS/VITE_EVM_RPC/VITE_REST)
 ```
 
-`app/` and `sealtender/` are not separate git packages in content; `app/` currently untracked.
-Pre-existing modified `LICENSE` / `contracts/lib/forge-std` are unrelated; do not touch.
+`app/` is tracked (since `d96e48b`). `contracts/lib/forge-std` is the only untracked path in a
+clean checkout; restore it with `forge install foundry-rs/forge-std --no-commit`.
 
 ---
 
 ## License & other docs
 
 **MIT** (`LICENSE`; contract + app headers `SPDX-License-Identifier: MIT`). Built for **QoreChain
-Build Before Q-Day, Encrypted Apps.** See **`THREAT-MODEL.md`** and **`AI_USAGE.md`** for security
-analysis and AI-usage notes. QoreX docs: `docs.qorechain.io/qorex`. QoreChain SDK `@qorechain/sdk`,
-`@qorechain/qoreseal`, `@qorechain/pqc`. Original short build snippet retained above in **Build &
-run**; `contracts` uses `forge-std`.
+Build Before Q-Day, Encrypted Apps.** See **`SUBMISSION.md`** for the category mapping,
+**`THREAT-MODEL.md`** for the threat model, **`docs/AUDIT.md`** for the PQC design notes, and
+**`AI_USAGE.md`** for AI-usage notes. QoreX docs: `docs.qorechain.io/qorex`. QoreChain SDK
+`@qorechain/sdk`, `@qorechain/qoreseal`, `@qorechain/pqc`. Original short build snippet retained
+above in **Build & run**; `contracts` uses `forge-std`.
 
 ## Glossary
 

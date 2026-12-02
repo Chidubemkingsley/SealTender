@@ -37,7 +37,21 @@ export const ABI = [
   { type: "function", name: "submitQuote", stateMutability: "nonpayable", inputs: [{ name: "id", type: "uint256" }, { name: "q", type: "tuple", components: [{ name: "envelope", type: "bytes" }, { name: "commitment", type: "bytes32" }, { name: "bidderLabel", type: "string" }, { name: "pqPublicKey", type: "bytes" }, { name: "pqSignature", type: "bytes" }] }], outputs: [{ type: "uint32" }] },
   { type: "function", name: "openQuote", stateMutability: "nonpayable", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }, { name: "price", type: "uint256" }, { name: "plaintextHash", type: "bytes32" }], outputs: [] },
   { type: "function", name: "awardLowest", stateMutability: "nonpayable", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }], outputs: [] },
-  { type: "function", name: "getRequest", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }], outputs: [{ name: "creator", type: "address" }, { name: "title", type: "string" }, { name: "specHash", type: "bytes32" }, { name: "deadline", type: "uint64" }, { name: "quoteCount", type: "uint32" }, { name: "openedCount", type: "uint32" }, { name: "awarded", type: "bool" }, { name: "winner", type: "uint32" }, { name: "recipients", type: "string[]" }] },
+  {
+    type: "function", name: "getRequest", stateMutability: "view",
+    inputs: [{ name: "id", type: "uint256" }],
+    // Solidity returns a struct as one tuple, not as a flat list of outputs.
+    outputs: [{
+      name: "request", type: "tuple",
+      components: [
+        { name: "creator", type: "address" }, { name: "title", type: "string" },
+        { name: "specHash", type: "bytes32" }, { name: "deadline", type: "uint64" },
+        { name: "quoteCount", type: "uint32" }, { name: "openedCount", type: "uint32" },
+        { name: "awarded", type: "bool" }, { name: "winner", type: "uint32" },
+        { name: "recipients", type: "string[]" },
+      ],
+    }],
+  },
   { type: "function", name: "getQuote", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }], outputs: [{ name: "bidder", type: "address" }, { name: "bidderLabel", type: "string" }, { name: "commitment", type: "bytes32" }, { name: "envelopeLength", type: "uint256" }, { name: "price", type: "uint256" }, { name: "plaintextHash", type: "bytes32" }, { name: "opened", type: "bool" }] },
   { type: "function", name: "getEnvelope", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }], outputs: [{ type: "bytes" }] },
 ] as const;

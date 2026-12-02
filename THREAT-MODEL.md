@@ -19,4 +19,7 @@ and never sees seal keys; qoreseal and @qorechain/pqc are 0.x and pending extern
 Limits: (1) a recipient can open early - no threshold KEM; commit-reveal is the next step. (2) bidderLabel
 is a label, not an identity. (3) opening is as honest as the buyer's client - a supplier comparing their own
 copy with plaintextHash makes a false award public. (4) one wallet can submit many quotes. (5) key loss is
-data loss.
+data loss. (6) the quote-signing ML-DSA key is generated in the browser and is separate from the account's
+registered ML-DSA-87 key; the signed message binds the bidder address, and the recipient KEM key is
+account-bound by its hybrid-signed registration, but the quote key itself is not the account key. A
+stronger binding via QoreX `signArbitrary` is a possible next step.

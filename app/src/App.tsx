@@ -15,7 +15,8 @@ const now = () => Math.floor(Date.now() / 1000);
 
 async function getReq(id: number): Promise<Req> {
   const r: any = await publicClient.readContract({ address: CONTRACT, abi: ABI, functionName: "getRequest", args: [BigInt(id)] });
-  return { id, creator: r[0], title: r[1], specHash: r[2], deadline: Number(r[3]), quoteCount: Number(r[4]), openedCount: Number(r[5]), awarded: r[6], winner: Number(r[7]), recipients: r[8] };
+  // viem returns the single tuple output as an object with the component names.
+  return { id, creator: r.creator, title: r.title, specHash: r.specHash, deadline: Number(r.deadline), quoteCount: Number(r.quoteCount), openedCount: Number(r.openedCount), awarded: r.awarded, winner: Number(r.winner), recipients: r.recipients };
 }
 async function getQuotes(id: number, n: number): Promise<Quote[]> {
   const out: Quote[] = [];
