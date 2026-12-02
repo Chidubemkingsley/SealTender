@@ -198,7 +198,8 @@ separated)”**, and the landing/README copy says “only you, the requester, ca
 - `recipients` is used **for sealed-quote encryption**: `sealQuote` → `sealToAddresses(...,
 recipients.map(a => ({ address })), ...)`. Recipients can **offline-decrypt** the envelope in
   **Keys → Open an envelope offline** with their keys file (`sealtender-keys.json`). The app labels
-  it “who may open quotes,” but…
+  it “who may open quotes,” but… The envelope text for that page comes from the **Verifier**
+  page (see _Getting the envelope text_); it is never the same across seals or wallets.
 - **On-chain opening is creator-only.** `openQuote(...)` and `awardLowest(...)` require
   **`msg.sender == creator`** (“creator only”). Only the creator records openings / awards; this app
   only shows those controls to `isCreator`. **Listing another person as a recipient does NOT let
@@ -494,11 +495,35 @@ mjs.`; **Open an envelope offline** (`@qorechain/qoreseal` `envelopeFromText`, `
   `commitment`; opened + `price` + `plaintextHash`; bidder `short`; stored ML-DSA-87 public key
   size (2592 B when present); **award check** reads every quote and confirms `winner` is opened and
   no other opened quote is cheaper; **supplier check own copy** `keccakOfText` vs `plaintextHash`;
-  example payload placeholder. The quote signature itself is verified inside `submitQuote` and is
-  not stored, so the page says that instead of pretending to re-check it.
+  **envelope text** (`envelopeToText` of the real on-chain envelope, copyable `qoreseal:…`
+  textarea — see below); example payload placeholder. The quote signature itself is verified inside
+  `submitQuote` and is not stored, so the page says that instead of pretending to re-check it.
 - **Landing** (`app/src/Landing.tsx`). See below.
 
 ### Keys & registration
+
+#### Getting the envelope text (offline opening)
+
+The Keys page's **Open an envelope offline** needs two inputs, and neither is synthesized by the
+app — both are real artifacts:
+
+1. **Envelope text (`qoreseal:…`).** Produced by the **Verifier** page: enter request id + quote
+   index, and below the award check it shows a read-only textarea with
+   `envelopeToText(getEnvelope(id, index))` — the exact ciphertext stored on chain, base64url
+   with the `qoreseal:` prefix (live example: quote `#2/0`, 1850 B envelope → 2476-char string).
+   Copy it and paste it into the offline opener.
+2. **Keys file (`sealtender-keys.json`).** Written by `app/scripts/register-kem.mjs`; the only
+   thing that can decapsulate that envelope. **If lost, it regenerates deterministically** from the
+   same mnemonic and `index` (`MNEMONIC="…" node scripts/register-kem.mjs` re-writes it; same
+   mnemonic → same seed → same registered ML-KEM-1024 key, so no re-registration is needed).
+
+**Why the envelope text is never the same twice.** Every seal draws fresh randomness (ML-KEM
+encapsulation is randomized per FIPS 203; a fresh salt and nonce too), so sealing the _identical_
+plaintext twice to the _same_ wallet yields **different** envelopes, and sealing to a different
+wallet differs again. Verified with the library: same wallet, two seals → different
+`mlkemCiphertext` heads (`49c97e…` vs `8b1699…`); different wallet → `26a4b2…`. Consequence: each
+`qoreseal:…` string is unique to that quote, that seal and that recipient list, and the
+`sealtender-keys.json` of a listed recipient is required to open it — nobody else's will work.
 
 - Recipient **ML-KEM**: `app/scripts/register-kem.mjs`, `MNEMONIC`, `deriveNativeAccount`,
   `deriveSealKeys`, `derivePqcCanonical`, `directSignerFromPrivateKey`, `ensurePqcRegistered`,
