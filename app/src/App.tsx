@@ -500,9 +500,16 @@ function RequestView({ id, wallet }: { id: number; wallet: Wallet | null }) {
                 setKeys(JSON.parse(await f.text()));
               }}
             />
-            <p className="muted" style={{ marginTop: 8 }}>
-              Decryption happens in this tab. Nothing is uploaded.
-            </p>
+            {keys ? (
+              <p className="ok" style={{ marginTop: 8 }}>
+                Keys loaded — ready to decrypt.
+              </p>
+            ) : (
+              <p className="muted" style={{ marginTop: 8 }}>
+                Decryption happens in this tab. Nothing is uploaded to any
+                server.
+              </p>
+            )}
             {cheapest && !req.awarded && (
               <button onClick={() => award(cheapest.index)} disabled={busy}>
                 Award cheapest (quote #{cheapest.index})
@@ -600,6 +607,15 @@ function KeysView() {
             if (f) setKeys(JSON.parse(await f.text()));
           }}
         />
+        {keys ? (
+          <p className="ok" style={{ marginTop: 6 }}>
+            Keys loaded — ready to decrypt.
+          </p>
+        ) : (
+          <p className="muted" style={{ marginTop: 6 }}>
+            Decryption happens in this tab. Nothing is uploaded to any server.
+          </p>
+        )}
         <div className="row" style={{ marginTop: 10 }}>
           <button onClick={openOffline} disabled={!keys}>
             Decrypt
