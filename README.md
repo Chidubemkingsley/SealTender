@@ -650,6 +650,126 @@ No wallet. `#/verify` or `#/verify/<id>`, or anyone reads chain directly:
 - Plaintext content itself isn't stored on chain; only `commitment`, `envelope`, `price`,
   `plaintextHash`. Supplier copy retention is supplier's responsibility.
 
+## Kits
+
+QoreChain publishes **kits** (registry links + per-language install). **Versions refresh from the
+registries every hour;** don't hard-pin from memory. Source: QoreChain **Kits** page
+(`docs.qorechain.io`). This section references the relevant ones. **No new install is required for
+SealTender as-is**; it already uses three QoreChain kits + `viem`.
+
+### What SealTender already uses
+
+| Kit | Version (as installed / pasted) | Where used | Install |
+|---|---|---|---|
+| **QoreChain SDK** `@qorechain/sdk` | `0.14.0` (`^0.14.0`; `npm`; `dApps/Backends/Scripts`) | `app/src/lib/*`, `app/scripts/register-kem.mjs`, `app/scripts/open-evm-window.mjs`: `createClient`, `deriveNativeAccount`, `deriveEvmAccount`, `derivePqcCanonical`, `directSignerFromPrivateKey`, `EthNativeSigner`, `msg.pqc.registerKemKey`, `msg.pqc.openEvmWindow`, `openEvmWindowMsg`, `fetchKemKey`, `fetchPqcStatus`, `fetchEvmWindow`, `ensurePqcRegistered`, `evmToQor` | `npm install @qorechain/sdk` |
+| **QoreSeal** `@qorechain/qoreseal` | `0.1.0` (`npm`; `ML-KEM-1024`, on-chain key registry, epoch keys; TypeScript) | `app/src/lib/crypto.ts`: `sealToAddresses`, `open`, `sealKeysFromSeed`, `envelopeFromText`, `deriveSealKeys`, `seal`, `ALGORITHM_ML_KEM_1024`; `app/scripts/register-kem.mjs` | `npm install @qorechain/qoreseal` |
+| **qorechain-pqc** `@qorechain/pqc` | `0.2.3` (`^0.2.3`; `npm`; `ML-DSA`, `ML-KEM`, `SHAKE-256`, hybrid helpers) | `app/src/lib/crypto.ts`: `mldsa.keygen/sign`, app supplier key; contract `pqcVerify` `0x…0a01` `IQorePQC`; hybrid `ML-DSA-87` | `npm install @qorechain/pqc` |
+| **`viem`** | `^2.21.45` (installed `2.58.x`; `npm`) | reads `publicClient`, `http`, `createWalletClient`, `keccak256`, `encodeFunctionData`, `encodeAbiParameters`, `getAddress`, `isAddress`, `toHex`, `hexToBytes` | `npm install viem` |
+| **forge-std** (contracts) | `@qorechain` Foundry; `contracts/lib/forge-std` submodule | `Deploy.s.sol`, `SealedTender.t.sol` | `forge install foundry-rs/forge-std --no-commit` |
+| **QoreChain EVM `pqcVerify` / `IQorePQC`** `0x0000000000000000000000000000000000000a01` | precompile | `SealedTender.sol` `PQC_VERIFY`; `IQorePQC.pqcVerify`/`pqcKeyStatus`; real not mocked on testnet | — |
+
+**`@qorechain/qoresign` is transitive** (via `@qorechain/qoreseal`), not a direct app dep; **not
+separately needed** here. **QoreX kit packages are not installed**; this app implements **QoreX-only**
+connect itself (EIP-6963 `network.qore.qorex`, `window.qorex.evm`, `eth_sendTransaction`); see
+[QoreX](#qorex-wallet--requirements-for-every-user).
+
+### QoreChain Kits — which ones, and do we need them?
+
+| Kit | QoreChain kit | Needed for SealTender? | Install (reference) |
+|---|---|---|---|
+| **QoreChain SDK** | `@qorechain/sdk@0.14.0`, `qorechain-sdk`, Rust/Go/Java | **Yes (TS app used)**; other langs **no** | `npm install @qorechain/sdk` |
+| **QoreSeal** | `@qorechain/qoreseal@0.1.0` (+Rust/Go/Python/Swift/Kotlin/Android) | **Yes (TS app used)**; other langs no | `npm install @qorechain/qoreseal` |
+| **qorechain-pqc** | `@qorechain/pqc@0.2.3`, `qorechain-pqc`, Rust/Go/Java | **Yes (TS used)**; other langs no | `npm install @qorechain/pqc` |
+| **QoreSign** | `@qorechain/qoresign@0.2.0`, Rust/Go/Swift/Kotlin/Python | **No (not direct)**; hybrid secp256k1+ML-DSA-87 / Sign-In-With-QoreChain / message proofs; `@qorechain/qoreseal` pulls it; app uses `mldsa.sign` + `pqcVerify`, QoreX adds hybrid | `npm install @qorechain/qoresign` |
+| **TypeScript (React)** | `@qorechain/react@0.14.0` + `@qorechain/sdk` | **No**; we use plain React + our QoreX-only `connect`; optional | `npm install @qorechain/react @qorechain/sdk react react-dom` |
+| **TypeScript (EVM)** | `@qorechain/evm@0.14.0` + `viem` | **No**; we call QoreX EVM directly + `viem` reads | `npm install @qorechain/evm viem` |
+| **SVM** | `@qorechain/svm@0.14.0` + `@solana/web3.js` | **No**; QoreChain testnet EVM app | `npm install @qorechain/svm @solana/web3.js` |
+| **create-qorechain-dapp** | `create-qorechain-dapp@0.14.0`, EVM Solidity/full-stack/rollup starter | **No**; repo already scaffolded; **not applied** | `npx create-qorechain-dapp my-dapp` |
+| **QoreX integrations** | `@qorechain/qorex-types@0.1.0`, `@qorechain/qorex-rainbowkit@0.1.0`, `@qorechain/qorex-interchain-kit@0.1.0`, `@qorechain/qorex-cosmos-kit@0.1.0` | **No**; hand-rolled QoreX-only. Optional if using wagmi/RainbowKit/cosmos-kit/Interchain Kit. **Not Rabby/MetaMask `window.ethereum`.** | see pasted QoreX integrations installs |
+| **QoreX wallet mock / E2E** | `@qorechain/qorex-wallet-mock@0.1.0`, `@qorechain/qorex-synpress@0.1.0` + `@playwright/test` | **No currently; recommended optional** to cover our **no-QoreX-browser** gap; not installed; honest E2E not verified | `npm i -D @qorechain/qorex-wallet-mock` / `npm i -D @qorechain/qorex-synpress @playwright/test` |
+| **Wallet adapter** | `@qorechain/wallet-adapter@0.6.0` + `@cosmjs/stargate` `@cosmjs/proto-signing` | **No**; QoreX-only EVM app; adds ML-DSA-87 hybrid to Cosmos wallets; not used | `npm install @qorechain/wallet-adapter @cosmjs/stargate @cosmjs/proto-signing` |
+| **RDK** | `@qorechain/rdk@0.9.0`, `@qorechain/rdk-cli@0.9.0`, `create-qorechain-rollup`, other langs | **No**; not rollup/app-chain; no mainnet | `npm install @qorechain/rdk` / `npx create-qorechain-rollup my-rollup` |
+| **MCP server + qore CLI** | `@qorechain/mcp@0.1.1`, `@qorechain/qore-cli@0.1.1`, `qorechain-mcp`, Python | **No**; read-only AI/chain queries; **never signs/broadcasts**; not app dep | `npx -y @qorechain/mcp` / `npm install -g @qorechain/qore-cli` |
+| **Asset Kit** | `@qorechain/asset-kit@0.1.0`, other langs, Solidity `forge install qorechain/qorechain-asset-kit@v0.1.0` | **No**; not regulated tokenized assets; no ERC-3643/CMTAT/4626/7540 | `npm install @qorechain/asset-kit` |
+| **QoreScan** | `@qorechain/qorescan@0.1.0`, `qorescan`, Go | **No**; optional crypto inventory → CycloneDX CBOM; **not a certification**; not app dep | `npx @qorechain/qorescan scan --network testnet --out cbom.json` |
+| **Custody kit** | `qorechain-custody-kit@0.1.0`, reference + test vectors, multi-lang | **No**; optional custody/exchange/deposit scanning; not app dep | `git clone https://github.com/qorechain/qorechain-custody-kit` |
+| **Chain bridge** | `@qorechain/chain-bridge@0.2.3`, `@qorechain/chain-bridge`, Node server | **No**; Web2 backend→QoreChain; we have no backend; not app dep | `npm install @qorechain/chain-bridge` |
+| **Handles** | `@qorechain/handles@0.1.0` | **No**; QoreX @handle resolution; app uses `qor1`; not app dep | `npm install @qorechain/handles` |
+| **PQ light client** | `@qorechain/pq-light-client@0.1.0`, Rust/Go | **No**; research; **chain doesn’t produce checkpoints today**; can’t verify live | `npm install @qorechain/pq-light-client` / `cargo add` / `go get` |
+
+**Bottom line:** for *this* SealTender app you need **`@qorechain/sdk` + `@qorechain/qoreseal` +
+`@qorechain/pqc` (+`viem`, `forge-std`)**, already used. **QoreX-only is implemented by hand**;
+optional `@qorechain/qorex-*` / `@qorechain/wallet-adapter` if you switch wallet frameworks.
+**`@qorechain/qorex-wallet-mock` + `@qorechain/qorex-synpress`** are the **most relevant additions**
+to make our honestly-real-but-not-QoreX-browser-verified flow E2E-testable. **No other kit is
+required.** No new install performed; no secrets; `.env` not committed.
+
+---
+
+## Reproduce / run it yourself (no secrets printed)
+
+**Read-only verify *now* (no wallet, no `.env`, no key)** — chain **9800**, `RPC`, `REST`. Recompute
+`keccak256(envelope)==commitment`, `keccak256(plaintext)==plaintextHash`, `awardLowest` cheapest
+opened, `commitmentMessage`. `getQuote` output decodes `(bidder,bidderLabel,commitment,
+envelopeLength,price,plaintextHash,opened)`; `getRequest` `(creator,title,specHash,deadline,
+quoteCount,openedCount,awarded,winner,recipients[])`.
+
+```sh
+C=0x37b194a29EFAA116B89B0c7795Fc6D04bdb5A2F6
+RPC=https://evm-testnet.qore.host
+REST=https://api-testnet.qore.host
+A01=0x0000000000000000000000000000000000000a01
+
+cast call $C "requestCount()(uint256)" --rpc-url $RPC                      # -> 2
+cast call $C "getRequest(uint256)" 2 --rpc-url $RPC                       # quoteCount=1 openedCount=1 awarded=1 winner=0
+cast call $C "getQuote(uint256,uint32)" 2 0 --rpc-url $RPC               # opened=1 price=18450000 commitment=… envelopeLength=1850
+cast call $C "getEnvelope(uint256,uint32)" 2 0 --rpc-url $RPC             # raw sealed envelope; keccak256 == commitment
+cast call $C "commitmentMessage(uint256,bytes32,address)(bytes)" 2 0x<commitment> 0x5AeA7D7670071dF3b2a65B8B91B72BAe90dBF37 --rpc-url $RPC
+cast call $A01 "pqcVerify(bytes,bytes,bytes)(bool)" 0x<pub> 0x<sig> 0x<msg> --rpc-url $RPC   # true/false (real)
+
+# KEM registry (no secrets). (Node `fetch` to $REST can timeout; `curl` + `cast` + `@qorechain/sdk` used.)
+curl -s "$REST/qorechain/pqc/v1/kem/qor1tt486ansquwl8v4xtw9erdet46gdh0ehgjaaqt"   # found:true algorithm_id:2 mlkem1024 public_key
+curl -s "$REST/qorechain/pqc/v1/kem/qor1vgw6ykve6pmryuvtypx6w6pwe2a7zn8whfww26"   # found:true algorithm_id:2 mlkem1024 public_key
+curl -s "$REST/qorechain/pqc/v1/kem/<your-qor1>"                                 # your recipient
+
+# contract unit tests (Foundry `pqcVerify` MOCKED true; separate from live above)
+cd contracts && forge test -vv
+```
+
+**Reproduce *real ML-KEM registration* (your own keys; never print/commit; need a funded,
+hybrid-PQC-registered testnet account; `MNEMONIC` ≠ `PRIVATE_KEY` for KEM script):**
+
+```sh
+cd app
+# contracts/.env has secrets; DO NOT print; DO NOT commit; MNEMONIC is your recovery phrase
+MNEMONIC="your 24 words" node scripts/register-kem.mjs
+# patched @qorechain/sdk@0.14.0: msg.pqc.registerKemKey({ sender, publicKey, algorithmId: 2 })
+# + tx.signAndBroadcast([encoded], "auto", memo); NO tx.send
+# then verify `fetchKemKey` / curl KEM endpoint; writes SECRET `sealtender-keys.json` (keep private; not committed)
+```
+
+**Reproduce *full sealed-quote → open → award* on live testnet.** Real path proven here; **temp
+script removed**; not a committed one-command. Use **`app/scripts/register-kem.mjs`** first, then
+build `submitQuote` args (real `mldsa.sign`, `commitmentMessage`, `@qorechain/qoreseal` `seal`/
+`sealToAddresses` to registered `qor1`, `keccak256`) + `@qorechain/sdk`/`EthNativeSigner`
+**`MsgOpenEVMWindow`** + **`cast send`** `createRequest/submitQuote/openQuote/awardLowest`, **or** the
+**app** (`app/src/lib/crypto.ts`, `app/src/lib/wallet.ts`, **QoreX** `eth_sendTransaction`). 
+
+- **`submitQuote`** needs `mldsa` valid sig + `keccak256(envelope)==commitment` + recipient
+  registered ML-KEM + before `deadline` + window. 
+- **`openQuote`** creator-only + `block.timestamp>=deadline` + `plaintextHash=keccak256(exact
+  recovered plaintext)`; **offline `openSealed`+`sealKeysFromSeed`** from `sealtender-keys.json`. 
+- **`awardLowest`** creator-only + opened + cheapest opened. 
+- **`seal`/`sealToAddresses`** need `rest`, `chainId`, `purpose`, `mode`, `recipients`. Node `@qorechain/qoreseal`
+  `fetchKemKey` `globalThis.fetch` `fetch failed` + `@qorechain/sdk` `fetchKemKey` `fetch failed`
+  can occur transiently; `curl`/`cast` + `@qorechain/sdk fetchKemKey` + `@qorechain/qoreseal seal`
+  was the proven combination; **app `sealToAddresses` not browser-verified.** 
+
+**Honest scope:** real **on-chain** + real **registration** + real **`pqcVerify`** + real **sealing/
+opening** verified; **not QoreX-browser-E2E**; Foundry mocks; no `.env`/secrets; no model identity.
+
+---
+
 ## Real ML-KEM registration + full round trip (testnet)
 
 Making the previously “mocked / not run” claims **real** on QoreChain testnet `qorechain-diana`/EVM
