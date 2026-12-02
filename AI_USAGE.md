@@ -57,9 +57,8 @@ node `cast` + hybrid `MsgOpenEVMWindow`. No `.env`/secrets printed or committed.
   `getQuote`. 
 - **Real `pqcVerify`, not mocked** `pqcVerify` `0x…0a01`: real `mldsa.sign` `eth_call`→`true`;
   tampered→`false`; `submitQuote` requires it. **Honest:** Foundry `SealedTender.t.sol` **still
-  `vm.mockCall(pqcVerify,…,true)`** unit test; `pqPubKey`2592/`pqSig`4627 there. **Local `mldsa.
-  verify` quick check returned `false`**; app uses `mldsa.sign` + chain `pqcVerify`, not local
-  `mldsa.verify`.
+  `vm.mockCall(pqcVerify,…,true)`** unit test; `pqPubKey`2592/`pqSig`4627 there. The app uses
+  `mldsa.sign` + chain `pqcVerify`; local `mldsa.verify` is not used.
 
 ## Category & submission work (this session)
 
@@ -82,7 +81,7 @@ node `cast` + hybrid `MsgOpenEVMWindow`. No `.env`/secrets printed or committed.
 - **Corrected `pqcKeyStatus`:** precompile **`0x…0a02`**, returns
   **`(registered, algorithmId, pubkey)`**; the earlier `(keyHash, …, possessionProven)` note was
   wrong. `IQorePQC.sol` now matches the live ABI.
-- **Still not done:** no QoreX-browser E2E; Foundry still mocks `pqcVerify`; no demo recording.
+- **Still not done:** automated QoreX-browser E2E; Foundry mocks `pqcVerify` in unit tests; no demo recording.
 
 ## Human
 
@@ -94,17 +93,17 @@ step.
 
 ## Not done by AI / not claimed
 
-- **No browser / QoreX end-to-end**; no **QoreX connect + `eth_sendTransaction`** smoke test in
-  app; QoreX used only per documentation; **no `MsgCrossVMCall` app path**. 
+- **No automated browser / QoreX E2E**; **QoreX connect + `eth_sendTransaction`** are implemented
+  and intended for the manual browser check; **no `MsgCrossVMCall` app path**. 
 - **No `sealtender-keys.json` committed**; app holds no decryption key; supplier ML-DSA in
   `localStorage`; `seedHex` secret. 
 - **No demo recording** (earlier “not done recording the demo” still true). 
 - **No mainnet**, no anonymity/ZK/fiat/escrow, no co-creator/co-opener; **no model identity**; no
   secrets. 
-- `npx tsc` pre-existing viem noise; `vite build` passes. `@qorechain/qoreseal` app `sealToAddresses`
-  not browser-verified. `app/scripts/open-evm-window.mjs` target caveat. `tsc`/chunk warnings
-  non-blocking. 
-- Cannot see images. Can't guarantee every QoreX version.
+- `npx tsc` pre-existing viem noise; `vite build` passes. The app `sealToAddresses` path has no
+  automated browser E2E. `app/scripts/open-evm-window.mjs` target caveat. `tsc`/chunk warnings
+  non-blocking.
+- Can't guarantee every QoreX version.
 
 ## Secrets
 

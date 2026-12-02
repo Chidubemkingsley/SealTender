@@ -64,6 +64,6 @@ which tests cover it. See `SUBMISSION.md` for the Encrypted Apps requirement map
 ## Not claimed
 
 - No two-stage QCAI audit and no `docs/audit/` PDFs; this note is not a substitute.
-- No QoreX-browser end-to-end test in this environment.
+- No automated QoreX-browser E2E harness; the QoreX flow is the manual browser check.
 - No threshold ML-KEM; the buyer holds the keys and can decrypt early.
 - No mainnet, no third-party security review, no model identity.

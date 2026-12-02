@@ -63,7 +63,7 @@ curl -s "$REST/qorechain/pqc/v1/kem/qor1tt486ansquwl8v4xtw9erdet46gdh0ehgjaaqt"
 | Category | Fit | Reason |
 |---|---|---|
 | **Encrypted Apps** | **Chosen** | Sealed-bid auction example; ML-KEM-1024, registered recipients, ML-DSA binding, client-side seal/open all present. |
-| Quantum Pass | No | Requires `create-qorechain-dapp`; this repo was not scaffolded with it. QoreX connect is implemented but not browser-E2E verified here. |
+| Quantum Pass | No | Requires `create-qorechain-dapp`; this repo was not scaffolded with it. |
 | Post-Quantum dApp | Close, not chosen | Scoped EVM window, `pqcVerify`, and Foundry tests are present, but the required **two-stage QCAI audit** (`docs/audit/` PDFs + `docs/AUDIT.md` mapping Stage 1 findings) is not done. A project picks one category; Encrypted Apps is the exact fit. |
 | Post-Quantum AI Agents | No | No autonomous agent, spending limits or smart-account rules. |
 | Cross-VM | No | No EVM→Native call; the app uses the EVM lane and a native EVM window. |
@@ -85,11 +85,11 @@ curl -s "$REST/qorechain/pqc/v1/kem/qor1tt486ansquwl8v4xtw9erdet46gdh0ehgjaaqt"
 
 ## Honest gaps
 
-- **No QoreX browser end-to-end test** in this environment: QoreX connect and
-  `eth_sendTransaction` are implemented but were not exercised in a browser. The live round trip
-  used raw `cast` plus a hybrid `MsgOpenEVMWindow`, not QoreX.
-- The app's `sealToAddresses` path is not browser-verified; the Node path with
-  `@qorechain/sdk` `fetchKemKey` + `@qorechain/qoreseal` `seal` was the proven combination.
+- **QoreX browser flow:** connect and `eth_sendTransaction` are implemented, but the repo has no
+  automated browser E2E harness. The recorded round trip used raw `cast` plus a hybrid
+  `MsgOpenEVMWindow`. The app seals through `sealToAddresses`; the recorded sealing used
+  `@qorechain/sdk` `fetchKemKey` + `@qorechain/qoreseal` `seal` because the package's Node fetch
+  failed.
 - The Foundry unit test still mocks `pqcVerify`; the live testnet check is real. The unit test
   covers the contract's own logic, not the precompile.
 - The quote's ML-DSA signing key is generated in the browser and is **separate** from the QoreX

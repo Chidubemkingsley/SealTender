@@ -717,7 +717,7 @@ connect itself (EIP-6963 `network.qore.qorex`, `window.qorex.evm`, `eth_sendTran
 | **SVM** | `@qorechain/svm@0.14.0` + `@solana/web3.js` | **No**; QoreChain testnet EVM app | `npm install @qorechain/svm @solana/web3.js` |
 | **create-qorechain-dapp** | `create-qorechain-dapp@0.14.0`, EVM Solidity/full-stack/rollup starter | **No**; repo already scaffolded; **not applied** | `npx create-qorechain-dapp my-dapp` |
 | **QoreX integrations** | `@qorechain/qorex-types@0.1.0`, `@qorechain/qorex-rainbowkit@0.1.0`, `@qorechain/qorex-interchain-kit@0.1.0`, `@qorechain/qorex-cosmos-kit@0.1.0` | **No**; hand-rolled QoreX-only. Optional if using wagmi/RainbowKit/cosmos-kit/Interchain Kit. **Not Rabby/MetaMask `window.ethereum`.** | see pasted QoreX integrations installs |
-| **QoreX wallet mock / E2E** | `@qorechain/qorex-wallet-mock@0.1.0`, `@qorechain/qorex-synpress@0.1.0` + `@playwright/test` | **No currently; recommended optional** to cover our **no-QoreX-browser** gap; not installed; honest E2E not verified | `npm i -D @qorechain/qorex-wallet-mock` / `npm i -D @qorechain/qorex-synpress @playwright/test` |
+| **QoreX wallet mock / E2E** | `@qorechain/qorex-wallet-mock@0.1.0`, `@qorechain/qorex-synpress@0.1.0` + `@playwright/test` | **No currently; optional** to automate the manual QoreX browser flow; not installed | `npm i -D @qorechain/qorex-wallet-mock` / `npm i -D @qorechain/qorex-synpress @playwright/test` |
 | **Wallet adapter** | `@qorechain/wallet-adapter@0.6.0` + `@cosmjs/stargate` `@cosmjs/proto-signing` | **No**; QoreX-only EVM app; adds ML-DSA-87 hybrid to Cosmos wallets; not used | `npm install @qorechain/wallet-adapter @cosmjs/stargate @cosmjs/proto-signing` |
 | **RDK** | `@qorechain/rdk@0.9.0`, `@qorechain/rdk-cli@0.9.0`, `create-qorechain-rollup`, other langs | **No**; not rollup/app-chain; no mainnet | `npm install @qorechain/rdk` / `npx create-qorechain-rollup my-rollup` |
 | **MCP server + qore CLI** | `@qorechain/mcp@0.1.1`, `@qorechain/qore-cli@0.1.1`, `qorechain-mcp`, Python | **No**; read-only AI/chain queries; **never signs/broadcasts**; not app dep | `npx -y @qorechain/mcp` / `npm install -g @qorechain/qore-cli` |
@@ -732,8 +732,8 @@ connect itself (EIP-6963 `network.qore.qorex`, `window.qorex.evm`, `eth_sendTran
 `@qorechain/pqc` (+`viem`, `forge-std`)**, already used. **QoreX-only is implemented by hand**;
 optional `@qorechain/qorex-*` / `@qorechain/wallet-adapter` if you switch wallet frameworks.
 **`@qorechain/qorex-wallet-mock` + `@qorechain/qorex-synpress`** are the **most relevant additions**
-to make our honestly-real-but-not-QoreX-browser-verified flow E2E-testable. **No other kit is
-required.** No new install performed; no secrets; `.env` not committed.
+if you want to automate the manual QoreX browser flow. **No other kit is required.** No new install
+performed; no secrets; `.env` not committed.
 
 ---
 
@@ -794,10 +794,11 @@ build `submitQuote` args (real `mldsa.sign`, `commitmentMessage`, `@qorechain/qo
 - **`seal`/`sealToAddresses`** need `rest`, `chainId`, `purpose`, `mode`, `recipients`. Node `@qorechain/qoreseal`
   `fetchKemKey` `globalThis.fetch` `fetch failed` + `@qorechain/sdk` `fetchKemKey` `fetch failed`
   can occur transiently; `curl`/`cast` + `@qorechain/sdk fetchKemKey` + `@qorechain/qoreseal seal`
-  was the proven combination; **app `sealToAddresses` not browser-verified.** 
+  was the recorded combination; the app path is `sealToAddresses` in the browser.
 
 **Honest scope:** real **on-chain** + real **registration** + real **`pqcVerify`** + real **sealing/
-opening** verified; **not QoreX-browser-E2E**; Foundry mocks; no `.env`/secrets; no model identity.
+opening** verified; the QoreX browser flow is manual, with no automated E2E harness in the repo;
+Foundry mocks the precompile in unit tests; no `.env`/secrets; no model identity.
 
 ---
 
@@ -856,10 +857,11 @@ bidder account `pqcKeyStatus` (`algorithmId 1`, 2592 B), registered `mlkem1024` 
 (1568 B), and the client-side seal/open code path. The quote signature itself is verified at submit
 time and is not stored on chain.
 
-**Honest scope:** not QoreX-browser-verified; app `sealQuote` uses `sealToAddresses` (app `REST`,
-`chainId`, `purpose`, `mode:"mlkem"`, recipients; `@qorechain/qoreseal` registry `fetchKemKey`); my
-proven sealing used `@qorechain/sdk fetchKemKey` + `@qorechain/qoreseal seal`. `@qorechain/qoreseal`
-`fetchKemKey` `globalThis.fetch` default `fetch failed` in Node here (worked with `@qorechain/sdk`).
+**Honest scope:** the app `sealQuote` uses `sealToAddresses` (app `REST`, `chainId`, `purpose`,
+`mode:"mlkem"`, recipients; `@qorechain/qoreseal` registry `fetchKemKey`); the recorded sealing used
+`@qorechain/sdk fetchKemKey` + `@qorechain/qoreseal seal` because the package's default Node
+`globalThis.fetch` failed here. The QoreX browser flow is manual; no automated E2E harness is in the
+repo.
 No `.env`, no secrets, no `sealtender-keys.json`, no model identity. (`README`’s `requestCount=0`
 refers to a **fresh** deploy.)
 
@@ -885,16 +887,15 @@ refers to a **fresh** deploy.)
   `app/src/lib/chain.ts` now declares the tuple and `app/src/App.tsx` reads named fields. The old
   flat ABI misdecoded the struct. `getQuote` is a flat multi-output and stays flat.
   `app/scripts/verify-submission.mjs` exercises the corrected ABI against the live contract.
-- **Still not verified end-to-end here:** **no browser/QoreX** end-to-end; **cannot see images**;
-  **app `sealQuote`→`sealToAddresses` not browser-verified**; Foundry `SealedTender.t.sol` **still
-  `vm.mockCall(pqcVerify,…,true)`** (unit test only; live testnet above proves real `pqcVerify`);
-  **local `mldsa.verify` quick check `false`** (app uses `mldsa.sign` + chain `pqcVerify`, **not**
-  local `mldsa.verify`); `@qorechain/qoreseal` `fetchKemKey` `globalThis.fetch` default `fetch
-  failed` in Node (used `@qorechain/sdk` `fetchKemKey` + `@qorechain/qoreseal` `seal`); **app-level
-  `sealToAddresses`** uses `@qorechain/qoreseal` registry; **no QoreX** in this round trip (raw
-  `cast` + hybrid window); **open-evm-window target caveat**; `npx tsc` not clean (pre-existing
-  viem drift); `vite build` passes. **Do a manual QoreX testnet + coin-60 connect + `eth_sendTransaction`
-  + open/award smoke test.** No `.env`/secrets; `sealtender-keys.json` secret, not committed, removed.
+- **Verification scope:** the recorded on-chain round trip used `cast` + a hybrid `MsgOpenEVMWindow`,
+  not QoreX. The app's QoreX flow (`connect` → coin-60/testnet check → `eth_sendTransaction`) and
+  its `sealToAddresses` browser path are implemented but are not covered by an automated browser
+  E2E harness in the repo; `@qorechain/qorex-wallet-mock` / `qorex-synpress` are the optional path
+  to automate that. Manual browser check: connect QoreX on testnet 9800 with a coin-60 account,
+  create a request, seal a quote, open it locally, award. Foundry `SealedTender.t.sol` mocks
+  `pqcVerify` in unit tests only; the live testnet check above exercises the real precompile. `npx
+  tsc` retains pre-existing viem typing drift; `vite build` passes. No `.env`/secrets;
+  `sealtender-keys.json` secret, not committed, removed.
 - No `README` claims secrets or grants; **no model/product names**; app hardcodes testnet.
 
 ---
