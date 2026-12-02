@@ -303,8 +303,34 @@ function VerifyView({ id }: { id?: number }) {
       const rid = Number(reqId); const i = Number(index);
       const q: any = await publicClient.readContract({ address: CONTRACT, abi: ABI, functionName: "getQuote", args: [BigInt(rid), i] });
       const env = await getEnvelope(rid, i);
+      const pub = (await publicClient.readContract({ address: CONTRACT, abi: ABI, functionName: "getPqPublicKey", args: [BigInt(rid), i] })) as `0x${string}`;
+      const req = await getReq(rid);
       const recomputed = keccak256(env);
-      setRow({ commitment: q[2], recomputed, matches: String(recomputed).toLowerCase() === String(q[2]).toLowerCase(), opened: q[6], price: q[4] as bigint, plaintextHash: q[5], bidder: q[0] });
+
+      let award: { state: "none" | "match" | "mismatch"; text: string };
+      if (!req.awarded) {
+        award = { state: "none", text: "No award recorded yet." };
+      } else {
+        const all = await getQuotes(rid, req.quoteCount);
+        const winner = all.find((x) => x.index === req.winner);
+        const openedCount = all.filter((x) => x.opened).length;
+        if (!winner || !winner.opened) {
+          award = { state: "mismatch", text: `Recorded winner #${req.winner} is not an opened quote.` };
+        } else {
+          const cheaper = all.filter((x) => x.opened && x.index !== winner.index && x.price < winner.price);
+          award = cheaper.length
+            ? { state: "mismatch", text: `Opened quote #${cheaper[0].index} is cheaper than recorded winner #${winner.index}.` }
+            : { state: "match", text: `Recorded winner #${winner.index} is the cheapest of ${openedCount} opened quote(s).` };
+        }
+      }
+
+      setRow({
+        commitment: q[2], recomputed,
+        matches: String(recomputed).toLowerCase() === String(q[2]).toLowerCase(),
+        opened: q[6], price: q[4] as bigint, plaintextHash: q[5], bidder: q[0],
+        pubBytes: pub && pub !== "0x" ? (pub.length - 2) / 2 : 0,
+        award,
+      });
     } catch (e: any) { setErr(e.message); }
   }
   async function checkCopy() {
@@ -333,6 +359,9 @@ function VerifyView({ id }: { id?: number }) {
             <p className="mono muted">commitment {row.commitment}</p>
             <p className="mono muted">recomputed {row.recomputed}</p>
             <p className="mono muted">opening {row.opened ? row.price.toString() + " recorded, hash " + row.plaintextHash : "not opened"}</p>
+            <p className="mono muted">ML-DSA-87 public key {row.pubBytes ? row.pubBytes + " bytes" + (row.pubBytes === 2592 ? " (expected size)" : "") : "not stored"}</p>
+            <p className="muted">The quote signature was checked by pqcVerify (0x…0a01) inside submitQuote. It is not stored on chain, so it cannot be re-checked here.</p>
+            <p className={row.award.state === "mismatch" ? "err" : row.award.state === "match" ? "ok" : "muted"}>Award: {row.award.text}</p>
           </div>
         )}
         {row?.opened && (

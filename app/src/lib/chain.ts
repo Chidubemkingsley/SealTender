@@ -54,4 +54,5 @@ export const ABI = [
   },
   { type: "function", name: "getQuote", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }], outputs: [{ name: "bidder", type: "address" }, { name: "bidderLabel", type: "string" }, { name: "commitment", type: "bytes32" }, { name: "envelopeLength", type: "uint256" }, { name: "price", type: "uint256" }, { name: "plaintextHash", type: "bytes32" }, { name: "opened", type: "bool" }] },
   { type: "function", name: "getEnvelope", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }], outputs: [{ type: "bytes" }] },
+  { type: "function", name: "getPqPublicKey", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }, { name: "index", type: "uint32" }], outputs: [{ type: "bytes" }] },
 ] as const;

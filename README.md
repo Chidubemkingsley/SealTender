@@ -159,7 +159,7 @@ person and wallet also create…?”* precisely.
 | **Creator** (`msg.sender` of `createRequest`) | create *their own* request; after deadline `openQuote`; `awardLowest` | `r.creator == msg.sender`; `msg.sender == r.creator` for open/award |
 | **Recipient** (an address in `recipients`, ≤4) | has their **ML-KEM** key used to seal; can **offline-decrypt** sealed envelopes; can verify | encryption target; **not** checked for `openQuote`; needs registered ML-KEM |
 | **Supplier / bidder** (any connected account) | `submitQuote` before deadline; readable only by recipients; verify own copy | `submitQuote` has **no recipient check**; `msg.sender` recorded + bound in signature |
-| **Verifier** (anyone, no wallet) | read `requestCount/getRequest/getQuote/getEnvelope/getPqPublicKey`; recompute hashes; verify `pqcVerify` | read-only views |
+| **Verifier** (anyone, no wallet) | read `requestCount/getRequest/getQuote/getEnvelope/getPqPublicKey`; recompute hashes; check the cheapest-award rule | read-only views |
 
 ### Can another person + wallet also create?
 
@@ -486,9 +486,12 @@ App title `SealTender - sealed supplier quotes`; meta description; `#F2ECE1` the
   mjs.`; **Open an envelope offline** (`@qorechain/qoreseal` `envelopeFromText`, `openQuote`,
   `keysFromFile`, keys file `sealtender-keys.json`, `qoreseal:…`, nothing uploaded); note
   **Registration is a script, not a button** (hybrid-signed native; QoreX refuses wallet-only).
-- **VerifyView.** no wallet; `getQuote`+`getEnvelope`; `keccak256(envelope)` vs `commitment`;
-  opened + `price` + `plaintextHash`; bidder `short`; **supplier check own copy** `keccakOfText`
-  vs `plaintextHash`; messages; example payload placeholder. (`recomputed` shown; `matches`.)
+- **VerifyView.** no wallet; `getQuote`+`getEnvelope`+`getPqPublicKey`; `keccak256(envelope)` vs
+  `commitment`; opened + `price` + `plaintextHash`; bidder `short`; stored ML-DSA-87 public key
+  size (2592 B when present); **award check** reads every quote and confirms `winner` is opened and
+  no other opened quote is cheaper; **supplier check own copy** `keccakOfText` vs `plaintextHash`;
+  example payload placeholder. The quote signature itself is verified inside `submitQuote` and is
+  not stored, so the page says that instead of pretending to re-check it.
 - **Landing** (`app/src/Landing.tsx`). See below.
 
 ### Keys & registration
@@ -637,10 +640,14 @@ No wallet. `#/verify` or `#/verify/<id>`, or anyone reads chain directly:
 
 1. `getEnvelope(id,index)`, `getQuote(id,index)`. `recomputed = keccak256(envelope)`.
 2. `recomputed == commitment` → not tampered; `commitment != 0`, `envelope` non-empty.
-3. Supplier's own `getPqPublicKey(id,index)` + `pqcVerify(pub,sig,commitmentMessage(...))`.
+3. `getPqPublicKey(id,index)` shows the stored ML-DSA-87 public key (2592 B when present). The
+   matching **signature is checked by `pqcVerify` inside `submitQuote` at submission time and is
+   not stored on chain**, so it cannot be re-checked later; the stored key is evidence of which key
+   signed.
 4. If `opened`: recorded `price`, `plaintextHash`; **supplier** `keccak256(exact plaintext) ==
    plaintextHash`. `keccakOfText` in app. Recipient can `openQuote`-decrypt offline independently.
-5. `awardLowest` reproducible: `winner` opened, `price <=` all other opened `price`.
+5. `awardLowest` reproducible: the verifier reads every quote and checks `winner` is opened and no
+   other opened quote has a lower `price`.
 6. `requestCount`, `getRequest`, `deadline`, `recipients`, `creator`, `specHash` public; `spec`
    itself not.
 
