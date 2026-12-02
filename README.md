@@ -9,6 +9,16 @@ read it, nobody can alter it. After the deadline the buyer opens the envelopes *
 each opening on chain and awards the cheapest opened quote. Anyone can then check — **without a
 wallet** — that a quote was received, never changed, and that the winning price is the price sealed.
 
+**Landing-page cover image** (shipped in `app/Public`, served at `/sealtender-cover.png`, copied to
+`dist/`): [sealtender-cover.png](app/Public/sealtender-cover.png)
+
+![SealTender cover](app/Public/sealtender-cover.png)
+
+Source path: `app/Public/sealtender-cover.png`. Note the asset directory is **`app/Public`**
+(capital `P`); Vite is configured with `publicDir: "Public"`. The app landing page (`#/`) renders it
+at `/sealtender-cover.png`. Source: `app/Public/sealtender-cover.png`. Served URL path:
+`/sealtender-cover.png`. Build output: `dist/sealtender-cover.png`.
+
 The web app connects **only to QoreX**, QoreChain's own wallet. It is **not** a Rabby/MetaMask app
 and does not use `window.ethereum`. Contract `SealedTender` (Solidity ^0.8.24) is on testnet at
 **`0x37b194a29EFAA116B89B0c7795Fc6D04bdb5A2F6`** (`app/.env` `VITE_CONTRACT_ADDRESS`);
